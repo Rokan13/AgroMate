@@ -11,6 +11,7 @@ public class Main {
     static final Color LEAF = new Color(0x1f5a2e), LEAF2 = new Color(0x2f7d3f), LIME = new Color(0x8cc63f),
             PAPER = new Color(0xf2f6ea), RED = new Color(0xc62f2f), BLUE = new Color(0x1d6fd1), PURPLE = new Color(0x6a3fb5);
 
+    static final String[] WATER = {"Low (কম)", "Medium (মাঝারি)", "High (বেশি)"};
     static JFrame frame;
     static final CardLayout cards = new CardLayout();
     static final JPanel root = new JPanel(cards);
@@ -21,14 +22,14 @@ public class Main {
     public static void main(String[] args) {
         try { DB.init(); }
         catch (Exception e) {
-            JOptionPane.showMessageDialog(null, "Database connect hoy nai. MySQL start ache kina dekhun.\n" + e.getMessage());
+            JOptionPane.showMessageDialog(null, "Could not connect to the database. Please make sure MySQL is running.\n" + e.getMessage());
             return;
         }
         setupFont();
         SwingUtilities.invokeLater(Main::build);
     }
 
-    // Bangla text-er box (□) problem fix: Bangla support kora font select kore
+    // Fix Bengali text showing as boxes (□): pick a font that supports Bengali
     static void setupFont() {
         Set<String> have = new HashSet<>(Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
         for (String f : new String[]{"Nirmala UI", "Vrinda", "Shonar Bangla", "Noto Sans Bengali", "Kalpurush"})
@@ -44,7 +45,9 @@ public class Main {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setSize(1200, 660);
         frame.setLocationRelativeTo(null);
-        root.add(loginPanel(), "login");
+        root.add(startPanel(), "start");                 // first page: Admin / User
+        root.add(loginPanel("admin"), "adminlogin");     // Admin click -> Admin Login
+        root.add(loginPanel("user"), "userlogin");       // User click  -> Login + Register
         root.add(registerPanel(), "reg");
         frame.setContentPane(root);
         frame.setVisible(true);
@@ -81,33 +84,51 @@ public class Main {
         JPanel p = new JPanel(new GridBagLayout()); p.setBackground(PAPER); p.add(c); return p;
     }
 
-    // ---------- Login ----------
-    static JPanel loginPanel() {
+    // ---------- Start page: Admin / User ----------
+    static JPanel startPanel() {
         JPanel p = new JPanel(new BorderLayout());
         p.add(header("Agro Project  —  Smart Agriculture, Better Tomorrow"), BorderLayout.NORTH);
+        JButton a = btn("Admin", LEAF2), u = btn("User", BLUE);
+        for (JButton b : new JButton[]{a, u}) { b.setFont(b.getFont().deriveFont(Font.BOLD, 20f)); b.setPreferredSize(new Dimension(320, 70)); b.setMaximumSize(new Dimension(320, 70)); }
+        a.addActionListener(e -> cards.show(root, "adminlogin"));
+        u.addActionListener(e -> cards.show(root, "userlogin"));
+        JLabel q = new JLabel("Who are you?"); q.setFont(q.getFont().deriveFont(Font.BOLD, 18f));
+        p.add(center(formCard(q, a, u)));
+        return p;
+    }
+
+    // ---------- Login (role: "admin" / "user") ----------
+    static JPanel loginPanel(String r) {
+        boolean admin = r.equals("admin");
+        JPanel p = new JPanel(new BorderLayout());
+        p.add(header(admin ? "Admin Login" : "User Login"), BorderLayout.NORTH);
         JTextField u = new JTextField(20); JPasswordField pw = new JPasswordField(20);
-        JButton a = btn("Admin Login", LEAF2), us = btn("User Login", BLUE);
-        JButton reg = new JButton("Notun user? Register korun");
-        reg.setBorderPainted(false); reg.setContentAreaFilled(false); reg.setForeground(LEAF2);
-        JPanel btns = new JPanel(new GridLayout(1, 2, 10, 0)); btns.setOpaque(false); btns.add(a); btns.add(us);
-        a.addActionListener(e -> login(u, pw, "admin"));
-        us.addActionListener(e -> login(u, pw, "user"));
-        reg.addActionListener(e -> cards.show(root, "reg"));
-        pw.addActionListener(e -> login(u, pw, "user"));
-        p.add(center(formCard(new JLabel("Username"), u, new JLabel("Password"), pw, btns, reg)));
+        JButton go = btn("Login", admin ? LEAF2 : BLUE), back = btn("Back", PURPLE);
+        JPanel btns = new JPanel(new GridLayout(1, 2, 10, 0)); btns.setOpaque(false); btns.add(go); btns.add(back);
+        go.addActionListener(e -> login(u, pw, r));
+        pw.addActionListener(e -> login(u, pw, r));
+        back.addActionListener(e -> { u.setText(""); pw.setText(""); cards.show(root, "start"); });
+        if (admin) {
+            p.add(center(formCard(new JLabel("Username"), u, new JLabel("Password"), pw, btns)));
+        } else {
+            JButton reg = new JButton("New user? Register here");
+            reg.setBorderPainted(false); reg.setContentAreaFilled(false); reg.setForeground(LEAF2);
+            reg.addActionListener(e -> cards.show(root, "reg"));
+            p.add(center(formCard(new JLabel("Username"), u, new JLabel("Password"), pw, btns, reg)));
+        }
         return p;
     }
 
     static void login(JTextField u, JPasswordField pw, String want) {
         String user = u.getText().trim(), pass = new String(pw.getPassword());
-        if (user.isEmpty() || pass.isEmpty()) { msg("Username ar password din"); return; }
+        if (user.isEmpty() || pass.isEmpty()) { msg("Please enter username and password"); return; }
         try (Connection c = DB.get();
              PreparedStatement ps = c.prepareStatement("SELECT full_name, role, password_hash FROM login_user WHERE username=?")) {
             ps.setString(1, user);
             ResultSet r = ps.executeQuery();
-            if (!r.next() || !r.getString(3).equals(DB.hash(pass))) { msg("Username ba password vul"); return; }
+            if (!r.next() || !r.getString(3).equals(DB.hash(pass))) { msg("Incorrect username or password"); return; }
             if (!r.getString(2).equals(want)) {
-                msg(want.equals("admin") ? "Eta user account. User Login use korun." : "Eta admin account. Admin Login use korun.");
+                msg(want.equals("admin") ? "This is a user account. Please use User Login." : "This is an admin account. Please use Admin Login.");
                 return;
             }
             userName = r.getString(1); role = want; loginName = user; boolean admin = want.equals("admin");
@@ -122,24 +143,24 @@ public class Main {
     // ---------- Register ----------
     static JPanel registerPanel() {
         JPanel p = new JPanel(new BorderLayout());
-        p.add(header("Notun account"), BorderLayout.NORTH);
+        p.add(header("Create account"), BorderLayout.NORTH);
         JTextField n = new JTextField(20), u = new JTextField(20); JPasswordField pw = new JPasswordField(20);
         JButton ok = btn("Register", LEAF2), back = btn("Back", PURPLE);
         JPanel btns = new JPanel(new GridLayout(1, 2, 10, 0)); btns.setOpaque(false); btns.add(ok); btns.add(back);
-        back.addActionListener(e -> cards.show(root, "login"));
+        back.addActionListener(e -> cards.show(root, "userlogin"));
         ok.addActionListener(e -> {
             String name = n.getText().trim(), user = u.getText().trim(), pass = new String(pw.getPassword());
-            if (name.isEmpty()) { msg("Nam din"); return; }
-            if (!Pattern.matches("[A-Za-z0-9_]{3,30}", user)) { msg("Username 3-30 ta letter/number/_ hobe"); return; }
-            if (pass.length() < 6) { msg("Password minimum 6 character"); return; }
+            if (name.isEmpty()) { msg("Please enter your name"); return; }
+            if (!Pattern.matches("[A-Za-z0-9_]{3,30}", user)) { msg("Username must be 3-30 characters: letters, numbers or _"); return; }
+            if (pass.length() < 6) { msg("Password must be at least 6 characters"); return; }
             try (Connection c = DB.get();
                  PreparedStatement ps = c.prepareStatement("INSERT INTO login_user (username, full_name, password_hash, role) VALUES (?,?,?, 'user')")) {
                 ps.setString(1, user); ps.setString(2, name); ps.setString(3, DB.hash(pass));
                 ps.executeUpdate();
-                msg("Register hoye gese. Ekhon login korun.");
+                msg("Registration successful. Please log in.");
                 n.setText(""); u.setText(""); pw.setText("");
-                cards.show(root, "login");
-            } catch (SQLIntegrityConstraintViolationException x) { msg("Ei username already ache");
+                cards.show(root, "userlogin");
+            } catch (SQLIntegrityConstraintViolationException x) { msg("This username already exists");
             } catch (SQLException x) { msg("Error: " + x.getMessage()); }
         });
         p.add(center(formCard(new JLabel("Full name"), n, new JLabel("Username"), u, new JLabel("Password (min 6)"), pw, btns)));
@@ -151,18 +172,19 @@ public class Main {
         boolean admin = role.equals("admin");
         JPanel p = new JPanel(new BorderLayout());
         JButton out = btn("Logout", LEAF2); out.setBackground(LIME); out.setForeground(LEAF);
-        out.addActionListener(e -> cards.show(root, "login"));
+        out.addActionListener(e -> cards.show(root, "start"));
         p.add(header("Welcome, " + userName + (admin ? " (Admin)" : ""), out), BorderLayout.NORTH);
 
         CardLayout cl = new CardLayout(); JPanel content = new JPanel(cl);
         JPanel blank = new JPanel(new GridBagLayout()); blank.setBackground(PAPER);
-        JLabel hint = new JLabel("Bam dik theke ekta option select korun"); hint.setForeground(new Color(0x5d6e5f));
-        blank.add(hint); content.add(blank, "blank");   // prothome kichu dekhabe na
+        JLabel hint = new JLabel("Select an option from the left menu"); hint.setForeground(new Color(0x5d6e5f));
+        blank.add(hint); content.add(blank, "blank");   // shown first: blank page
 
         Map<String, Refreshable> panels = new LinkedHashMap<>();
         panels.put("crops", new CropPanel(admin));
-        panels.put("experts", new EditPanel("agriculture_office", "officer_id",
-                new String[]{"officer_name", "office_name", "phone"}, new String[]{"Name", "Office", "Phone"}, false, admin));
+        panels.put("experts", new EditPanel("agro_helpline", "helpline_id",
+                new String[]{"doctor_name", "area_name", "specialization", "phone", "office_address"},
+                new String[]{"Doctor / Officer", "Area", "Specialization", "Phone", "Office address"}, false, admin));
         if (admin) panels.put("users", new EditPanel("login_user", "user_id",
                 new String[]{"username", "full_name", "role"}, new String[]{"Username", "Name", "Role"}, true, true));
         panels.forEach((k, v) -> content.add((Component) v, k));
@@ -204,7 +226,7 @@ public class Main {
         return new DefaultTableModel() { public boolean isCellEditable(int r, int c) { return false; } };
     }
 
-    // generic table + (admin hole) Update button: Agro Expert ar Users-er jonno
+    // generic table + Update button (admin only): used for Agro Experts and Users
     static class EditPanel extends JPanel implements Refreshable {
         final DefaultTableModel m = readOnlyModel(); final JTable t = table(m);
         final String sql, tbl, key; final String[] cols, labels; final boolean users;
@@ -221,15 +243,48 @@ public class Main {
             if (canEdit) {
                 JButton up = btn("Update", BLUE);
                 JPanel bot = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8)); bot.setBackground(PAPER);
+                if (!users) {   // admin cannot add users here; the other table gets an Add Officer button
+                    JButton addBtn = btn("Add Officer", LEAF2);
+                    addBtn.addActionListener(e -> addNew());
+                    bot.add(addBtn);
+                }
                 bot.add(up); add(bot, BorderLayout.SOUTH);
                 up.addActionListener(e -> edit());
             }
         }
         public void refresh() { fillModel(m, sql); }
 
+        // add a new officer / doctor (all fields required)
+        void addNew() {
+            JDialog d = new JDialog(frame, "Add Officer", true);
+            JPanel g = new JPanel(new GridLayout(0, 2, 10, 8)); g.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
+            JTextField[] f = new JTextField[cols.length];
+            for (int i = 0; i < cols.length; i++) { f[i] = new JTextField(28); g.add(new JLabel(labels[i])); g.add(f[i]); }
+            JButton save = btn("Add", LEAF2), cancel = btn("Cancel", PURPLE);
+            JPanel bot = new JPanel(); bot.add(save); bot.add(cancel);
+            cancel.addActionListener(e -> d.dispose());
+            save.addActionListener(e -> {
+                for (int i = 0; i < cols.length; i++)
+                    if (f[i].getText().trim().isEmpty()) { msg(labels[i] + " cannot be empty"); return; }
+                try (Connection c = DB.get()) {
+                    int id = CropPanel.nextId(c, tbl, key);
+                    StringBuilder names = new StringBuilder(), marks = new StringBuilder("?");
+                    for (String col : cols) { names.append(", ").append(col); marks.append(",?"); }
+                    try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + tbl + " (" + key + names + ") VALUES (" + marks + ")")) {
+                        ps.setInt(1, id);
+                        for (int i = 0; i < cols.length; i++) ps.setString(i + 2, f[i].getText().trim());
+                        ps.executeUpdate();
+                    }
+                    d.dispose(); refresh(); msg("New officer added (ID " + id + ")");
+                } catch (SQLException x) { msg("Could not add: " + x.getMessage()); }
+            });
+            d.add(g, BorderLayout.CENTER); d.add(bot, BorderLayout.SOUTH);
+            d.pack(); d.setLocationRelativeTo(frame); d.setVisible(true);
+        }
+
         void edit() {
             int vr = t.getSelectedRow();
-            if (vr < 0) { msg("Age table theke ekta row select korun"); return; }
+            if (vr < 0) { msg("Please select a row in the table first"); return; }
             int row = t.convertRowIndexToModel(vr);
             Object id = m.getValueAt(row, 0);
             JDialog d = new JDialog(frame, "Update", true);
@@ -242,7 +297,7 @@ public class Main {
                 g.add(new JLabel(labels[i])); g.add(f[i]);
             }
             JPasswordField pw = new JPasswordField(24);
-            if (users) { g.add(new JLabel("New password (khali = change hobe na)")); g.add(pw); }
+            if (users) { g.add(new JLabel("New password (leave blank to keep current)")); g.add(pw); }
             JButton save = btn("Save changes", BLUE), cancel = btn("Cancel", PURPLE);
             JPanel bot = new JPanel(); bot.add(save); bot.add(cancel);
             cancel.addActionListener(e -> d.dispose());
@@ -250,13 +305,13 @@ public class Main {
                 String[] val = new String[cols.length];
                 for (int i = 0; i < cols.length; i++) {
                     val[i] = f[i] instanceof JComboBox<?> c ? String.valueOf(c.getSelectedItem()) : ((JTextField) f[i]).getText().trim();
-                    if (val[i].isEmpty()) { msg(labels[i] + " khali rakha jabe na"); return; }
+                    if (val[i].isEmpty()) { msg(labels[i] + " cannot be empty"); return; }
                 }
                 String newPass = new String(pw.getPassword());
                 if (users) {
-                    if (!Pattern.matches("[A-Za-z0-9_]{3,30}", val[0])) { msg("Username 3-30 ta letter/number/_ hobe"); return; }
-                    if (!newPass.isEmpty() && newPass.length() < 6) { msg("Password minimum 6 character"); return; }
-                    if (String.valueOf(m.getValueAt(row, 1)).equals(loginName) && !val[2].equals("admin")) { msg("Nijer admin role change kora jabe na"); return; }
+                    if (!Pattern.matches("[A-Za-z0-9_]{3,30}", val[0])) { msg("Username must be 3-30 characters: letters, numbers or _"); return; }
+                    if (!newPass.isEmpty() && newPass.length() < 6) { msg("Password must be at least 6 characters"); return; }
+                    if (String.valueOf(m.getValueAt(row, 1)).equals(loginName) && !val[2].equals("admin")) { msg("You cannot change your own admin role"); return; }
                 }
                 StringBuilder set = new StringBuilder();
                 for (String c : cols) set.append(set.length() > 0 ? ", " : "").append(c).append("=?");
@@ -268,8 +323,8 @@ public class Main {
                     ps.setObject(n, id);
                     ps.executeUpdate();
                     d.dispose(); refresh();
-                } catch (SQLIntegrityConstraintViolationException x) { msg("Ei username already ache");
-                } catch (SQLException x) { msg("Update hoy nai: " + x.getMessage()); }
+                } catch (SQLIntegrityConstraintViolationException x) { msg("This username already exists");
+                } catch (SQLException x) { msg("Could not update: " + x.getMessage()); }
             });
             d.add(g, BorderLayout.CENTER); d.add(bot, BorderLayout.SOUTH);
             d.pack(); d.setLocationRelativeTo(frame); d.setVisible(true);
@@ -302,9 +357,10 @@ public class Main {
                 public void changedUpdate(javax.swing.event.DocumentEvent e) { f(); }
             });
             if (admin) {
-                JButton up = btn("Update", BLUE), del = btn("Delete", RED);
+                JButton addBtn = btn("Add Crop", LEAF2), up = btn("Update", BLUE), del = btn("Delete", RED);
                 JPanel bot = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8)); bot.setBackground(PAPER);
-                bot.add(up); bot.add(del); add(bot, BorderLayout.SOUTH);
+                bot.add(addBtn); bot.add(up); bot.add(del); add(bot, BorderLayout.SOUTH);
+                addBtn.addActionListener(e -> addDialog());
                 up.addActionListener(e -> { int r = sel(); if (r >= 0) editDialog(r); });
                 del.addActionListener(e -> { int r = sel(); if (r >= 0) delete(r); });
             }
@@ -312,7 +368,7 @@ public class Main {
         public void refresh() { fillModel(m, SQL); }
         int sel() {
             int r = t.getSelectedRow();
-            if (r < 0) { msg("Age table theke ekta row select korun"); return -1; }
+            if (r < 0) { msg("Please select a row in the table first"); return -1; }
             return t.convertRowIndexToModel(r);
         }
         Object val(int row, String col) { return m.getValueAt(row, m.findColumn(col)); }
@@ -320,7 +376,7 @@ public class Main {
         void delete(int row) {
             int planId = ((Number) val(row, "plan_id")).intValue();
             if (JOptionPane.showConfirmDialog(frame, "\"" + val(row, "crop_name") + " — " + val(row, "season") +
-                    "\" record delete korben? Eta undo kora jabe na.", "Delete", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                    "\" — delete this record? This cannot be undone.", "Delete", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
             try (Connection c = DB.get()) {
                 c.setAutoCommit(false);
                 try (PreparedStatement a = c.prepareStatement("DELETE FROM farmer_crop_view WHERE plan_id=?");
@@ -330,19 +386,106 @@ public class Main {
                     c.commit();
                 } catch (SQLException x) { c.rollback(); throw x; }
                 refresh();
-            } catch (SQLException e) { msg("Delete hoy nai: " + e.getMessage()); }
+            } catch (SQLException e) { msg("Could not delete: " + e.getMessage()); }
+        }
+
+        static int nextId(Connection c, String table, String col) throws SQLException {
+            try (Statement st = c.createStatement(); ResultSet r = st.executeQuery("SELECT COALESCE(MAX(" + col + "),0)+1 FROM " + table)) {
+                r.next(); return r.getInt(1);
+            }
+        }
+
+        // add a new crop (or a new season plan for an existing crop)
+        void addDialog() {
+            java.util.List<Map<String, Object>> seasons = UserApp.query("SELECT season_id, season_name FROM season ORDER BY season_id");
+            java.util.List<Map<String, Object>> officers = UserApp.query("SELECT officer_id, officer_name FROM agriculture_office ORDER BY officer_id");
+            JDialog d = new JDialog(frame, "Add Crop", true);
+            JPanel g = new JPanel(new GridLayout(0, 2, 10, 8)); g.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
+            JTextField name = new JTextField(26), desc = new JTextField(26), soil = new JTextField(26), days = new JTextField(26),
+                    disease = new JTextField(26), medicine = new JTextField(26);
+            String[] ml = {"Seed cost", "Fertilizer cost", "Water cost", "Manpower cost", "Medicine cost", "Expected selling price"};
+            JTextField[] money = new JTextField[ml.length];
+            JComboBox<String> season = new JComboBox<>(), water = new JComboBox<>(WATER), officer = new JComboBox<>();
+            water.setSelectedItem("Medium (মাঝারি)");
+            for (Map<String, Object> s : seasons) season.addItem(UserApp.str(s.get("season_name")));
+            officer.addItem("(No officer)");
+            for (Map<String, Object> o : officers) officer.addItem(UserApp.str(o.get("officer_name")));
+            g.add(new JLabel("Crop name")); g.add(name);
+            g.add(new JLabel("Description / Storage")); g.add(desc);
+            g.add(new JLabel("Season")); g.add(season);
+            g.add(new JLabel("Soil type")); g.add(soil);
+            g.add(new JLabel("Water requirement")); g.add(water);
+            g.add(new JLabel("Crop duration (days)")); g.add(days);
+            g.add(new JLabel("Disease")); g.add(disease);
+            g.add(new JLabel("Medicine")); g.add(medicine);
+            for (int i = 0; i < ml.length; i++) { money[i] = new JTextField("0", 26); g.add(new JLabel(ml[i])); g.add(money[i]); }
+            g.add(new JLabel("Agro officer")); g.add(officer);
+            JButton save = btn("Add Crop", LEAF2), cancel = btn("Cancel", PURPLE);
+            JPanel bot = new JPanel(); bot.add(save); bot.add(cancel);
+            cancel.addActionListener(e -> d.dispose());
+            save.addActionListener(e -> {
+                String nm = name.getText().trim();
+                if (nm.isEmpty() || soil.getText().trim().isEmpty()) { msg("Please enter crop name and soil type"); return; }
+                if (seasons.isEmpty()) { msg("Season table is empty"); return; }
+                int dur; double[] cost = new double[ml.length];
+                try {
+                    dur = Integer.parseInt(days.getText().trim()); if (dur <= 0) throw new NumberFormatException();
+                    for (int i = 0; i < cost.length; i++) { cost[i] = Double.parseDouble(money[i].getText().trim()); if (cost[i] < 0) throw new NumberFormatException(); }
+                } catch (NumberFormatException x) { msg("Enter positive numbers only in the duration and cost fields"); return; }
+                int seasonId = ((Number) seasons.get(season.getSelectedIndex()).get("season_id")).intValue();
+                Object officerId = officer.getSelectedIndex() > 0 ? officers.get(officer.getSelectedIndex() - 1).get("officer_id") : null;
+                try (Connection c = DB.get()) {
+                    c.setAutoCommit(false);
+                    try {
+                        int cropId = 0;
+                        try (PreparedStatement q = c.prepareStatement("SELECT crop_id FROM crop WHERE LOWER(crop_name)=LOWER(?)")) {
+                            q.setString(1, nm); ResultSet r = q.executeQuery(); if (r.next()) cropId = r.getInt(1);
+                        }
+                        if (cropId == 0) {      // new crop
+                            if (desc.getText().trim().isEmpty()) { msg("Please enter the description / storage for the new crop"); return; }
+                            cropId = nextId(c, "crop", "crop_id");
+                            try (PreparedStatement a = c.prepareStatement("INSERT INTO crop (crop_id, crop_name, description) VALUES (?,?,?)")) {
+                                a.setInt(1, cropId); a.setString(2, nm); a.setString(3, desc.getText().trim()); a.executeUpdate();
+                            }
+                        } else {                // existing crop, new season
+                            try (PreparedStatement q = c.prepareStatement("SELECT 1 FROM crop_season_plan WHERE crop_id=? AND season_id=?")) {
+                                q.setInt(1, cropId); q.setInt(2, seasonId);
+                                if (q.executeQuery().next()) { msg("This crop already exists for this season. Use Update instead."); return; }
+                            }
+                        }
+                        int planId = nextId(c, "crop_season_plan", "plan_id");
+                        try (PreparedStatement b = c.prepareStatement("INSERT INTO crop_season_plan (plan_id, crop_id, season_id, officer_id, soil_type, " +
+                                "water_requirement, crop_duration_days, disease_name, medicine_name, seed_cost, fertilizer_cost, water_cost, manpower_cost, " +
+                                "medicine_cost, expected_selling_price) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                            b.setInt(1, planId); b.setInt(2, cropId); b.setInt(3, seasonId);
+                            if (officerId == null) b.setNull(4, Types.INTEGER); else b.setObject(4, officerId);
+                            b.setString(5, soil.getText().trim()); b.setString(6, (String) water.getSelectedItem()); b.setInt(7, dur);
+                            b.setString(8, disease.getText().trim()); b.setString(9, medicine.getText().trim());
+                            for (int i = 0; i < cost.length; i++) b.setDouble(10 + i, cost[i]);
+                            b.executeUpdate();
+                        }
+                        c.commit();
+                        d.dispose(); refresh();
+                        msg("Crop added (Crop ID " + cropId + ", Plan ID " + planId + ")");
+                    } catch (SQLException x) { c.rollback(); throw x; }
+                } catch (SQLException x) { msg("Could not add: " + x.getMessage()); }
+            });
+            d.add(new JScrollPane(g), BorderLayout.CENTER); d.add(bot, BorderLayout.SOUTH);
+            d.pack(); d.setLocationRelativeTo(frame); d.setVisible(true);
         }
 
         void editDialog(int row) {
             String[] keys = {"crop_name", "description", "soil_type", "days", "disease_name", "medicine_name",
                     "seed_cost", "fertilizer_cost", "water_cost", "manpower_cost", "medicine_cost", "selling_price"};
-            String[] labels = {"Crop name", "Description", "Soil type", "Duration (din)", "Disease", "Medicine",
+            String[] labels = {"Crop name", "Description", "Soil type", "Duration (days)", "Disease", "Medicine",
                     "Seed cost", "Fertilizer cost", "Water cost", "Manpower cost", "Medicine cost", "Expected selling price"};
             JDialog d = new JDialog(frame, "Update Crop Details", true);
             JPanel g = new JPanel(new GridLayout(0, 2, 10, 8)); g.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
             JTextField[] f = new JTextField[keys.length];
-            JComboBox<String> water = new JComboBox<>(new String[]{"Low", "Medium", "High"});
-            water.setSelectedItem(String.valueOf(val(row, "water_requirement")));
+            JComboBox<String> water = new JComboBox<>(WATER);
+            String curWater = String.valueOf(val(row, "water_requirement"));
+            if (((DefaultComboBoxModel<String>) water.getModel()).getIndexOf(curWater) < 0) water.addItem(curWater);
+            water.setSelectedItem(curWater);
             for (int i = 0; i < keys.length; i++) {
                 f[i] = new JTextField(String.valueOf(val(row, keys[i])), 22);
                 g.add(new JLabel(labels[i])); g.add(f[i]);
@@ -368,8 +511,8 @@ public class Main {
                         c.commit();
                     } catch (SQLException x) { c.rollback(); throw x; }
                     d.dispose(); refresh();
-                } catch (NumberFormatException x) { msg("Duration ar cost field-e shudhu number din");
-                } catch (SQLException x) { msg("Update hoy nai: " + x.getMessage()); }
+                } catch (NumberFormatException x) { msg("Enter numbers only in the duration and cost fields");
+                } catch (SQLException x) { msg("Could not update: " + x.getMessage()); }
             });
             d.add(g, BorderLayout.CENTER); d.add(bot, BorderLayout.SOUTH);
             d.pack(); d.setLocationRelativeTo(frame); d.setVisible(true);

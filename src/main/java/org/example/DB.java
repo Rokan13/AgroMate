@@ -4,7 +4,7 @@ import java.security.MessageDigest;
 import java.sql.*;
 
 public class DB {
-    // XAMPP default: user root, khali password. Password thakle PASS bodle nin.
+    // XAMPP default: user root, empty password. If you set a password, change PASS below.
     static final String URL = "jdbc:mysql://localhost:3306/agromate_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8";
     static final String USER = "root", PASS = "";
 
@@ -12,7 +12,7 @@ public class DB {
         return DriverManager.getConnection(URL, USER, PASS);
     }
 
-    // login table nai thakle banabe + default admin (admin / admin123)
+    // creates the login table if it is missing, plus a default admin (admin / admin123)
     static void init() throws SQLException {
         try (Connection c = get(); Statement s = c.createStatement()) {
             s.execute("CREATE TABLE IF NOT EXISTS login_user (" +
