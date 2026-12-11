@@ -6,6 +6,11 @@ import javax.swing.table.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import javax.imageio.ImageIO;
 import java.nio.charset.StandardCharsets;
 import java.sql.*;
 import java.util.ArrayDeque;
@@ -35,6 +40,115 @@ public class UserApp extends JPanel {
         open(home());
     }
 
+    // ---------- images & backgrounds ----------
+    // pictures live in src/main/resources/images : bg_farm.png, crop_<crop_id>.jpeg, dis_<n>.jpeg, disease_index.txt
+    static final Color GREEN_TOP = new Color(0xd6edb8), YELLOW_BOT = new Color(0xfff2a8);
+    static final Map<String, BufferedImage> IMG_CACHE = new HashMap<>();
+    static final Map<String, ImageIcon> ICON_CACHE = new HashMap<>();
+    static final List<String[]> DIS = loadDiseaseIndex();   // {file, label, key, cropId-or-empty}
+
+    static BufferedImage img(String file) {
+        if (IMG_CACHE.containsKey(file)) return IMG_CACHE.get(file);
+        BufferedImage im = null;
+        try (InputStream in = UserApp.class.getResourceAsStream("/images/" + file)) {
+            if (in != null) im = ImageIO.read(in);
+        } catch (Exception ignored) { }
+        IMG_CACHE.put(file, im);
+        return im;
+    }
+    // picture scaled to fill w x h (center-cropped); null if the picture file is missing
+    static ImageIcon thumb(String file, int w, int h) {
+        String key = file + "@" + w + "x" + h;
+        if (ICON_CACHE.containsKey(key)) return ICON_CACHE.get(key);
+        BufferedImage im = img(file); ImageIcon icon = null;
+        if (im != null) {
+            double s = Math.max((double) w / im.getWidth(), (double) h / im.getHeight());
+            int sw = (int) Math.ceil(im.getWidth() * s), sh = (int) Math.ceil(im.getHeight() * s);
+            BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.drawImage(im, (w - sw) / 2, (h - sh) / 2, sw, sh, null);
+            g.dispose(); icon = new ImageIcon(out);
+        }
+        ICON_CACHE.put(key, icon);
+        return icon;
+    }
+    static ImageIcon cropThumb(Object cropId, int w, int h) {
+        return cropId instanceof Number n ? thumb("crop_" + n.intValue() + ".jpeg", w, h) : null;
+    }
+    // green -> yellow farm gradient, or a full-size background picture (file != null)
+    static class Bg extends JPanel {
+        final String file;
+        Bg(LayoutManager lm, String file) { super(lm); this.file = file; }
+        @Override protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            int w = getWidth(), h = getHeight();
+            BufferedImage im = file == null ? null : img(file);
+            if (im != null) {
+                double s = Math.max((double) w / im.getWidth(), (double) h / im.getHeight());
+                int sw = (int) (im.getWidth() * s), sh = (int) (im.getHeight() * s);
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g.drawImage(im, (w - sw) / 2, (h - sh) / 2, sw, sh, null);
+            } else {
+                g.setPaint(new GradientPaint(0, 0, GREEN_TOP, 0, h, YELLOW_BOT));
+                g.fillRect(0, 0, w, h);
+            }
+            g.dispose();
+        }
+    }
+    static List<String[]> loadDiseaseIndex() {
+        List<String[]> out = new ArrayList<>();
+        try (InputStream in = UserApp.class.getResourceAsStream("/images/disease_index.txt")) {
+            if (in == null) return out;
+            BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            for (String line; (line = br.readLine()) != null; ) {
+                String[] p = line.trim().split("\\|");
+                for (int i = 2; i < p.length; i++) {
+                    String k = p[i].toLowerCase(), crop = "";
+                    int c = k.indexOf(':');
+                    if (c > 0 && k.substring(0, c).matches("\\d+")) { crop = k.substring(0, c); k = k.substring(c + 1); }
+                    out.add(new String[]{p[0], p[1], k, crop});
+                }
+            }
+        } catch (Exception ignored) { }
+        // crop-specific keys first, then the longest key first (so "yellow mosaic virus" wins over "mosaic virus")
+        out.sort((a, b) -> a[3].isEmpty() != b[3].isEmpty() ? (a[3].isEmpty() ? 1 : -1) : b[2].length() - a[2].length());
+        return out;
+    }
+    // finds the disease pictures for the disease text of a crop: {file, label}
+    static List<String[]> diseasePics(int cropId, String text) {
+        List<String[]> out = new ArrayList<>(); Set<String> seen = new HashSet<>();
+        String t = text == null ? "" : text.toLowerCase();
+        for (String[] e : DIS) {
+            if (!e[3].isEmpty() && Integer.parseInt(e[3]) != cropId) continue;
+            if (!t.contains(e[2])) continue;
+            t = t.replace(e[2], " ".repeat(e[2].length()));
+            if (seen.add(e[0])) out.add(new String[]{e[0], e[1]});
+        }
+        return out;
+    }
+    static String esc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;"); }
+    // white card with heading, picture and caption
+    static JPanel picCard(String heading, String file, String caption, int w, int h) {
+        ImageIcon ic = thumb(file, w, h);
+        if (ic == null) return null;
+        JPanel c = new JPanel(); c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS)); c.setBackground(Color.WHITE);
+        c.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Main.LEAF2, 2), BorderFactory.createEmptyBorder(8, 8, 8, 8)));
+        if (heading != null) {
+            JLabel hl = new JLabel(heading); hl.setFont(hl.getFont().deriveFont(Font.BOLD, 14f)); hl.setForeground(Main.LEAF);
+            hl.setAlignmentX(0.5f); c.add(hl); c.add(Box.createVerticalStrut(6));
+        }
+        JLabel pic = new JLabel(ic); pic.setAlignmentX(0.5f); c.add(pic);
+        JLabel cap = new JLabel("<html><div style='width:" + (w - 10) + "px;text-align:center'>" + esc(caption) + "</div></html>");
+        cap.setAlignmentX(0.5f); cap.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0)); c.add(cap);
+        return c;
+    }
+    // small crop picture in front of the crop name (used by the crop lists)
+    static void tagIcon(Component x, boolean show, Object cropId) {
+        JLabel l = (JLabel) x;
+        l.setIcon(show ? cropThumb(cropId, 84, 56) : null); l.setIconTextGap(12);
+    }
+
     // ---------- navigation ----------
     void open(JPanel page) {
         String name = "p" + (seq++);
@@ -48,11 +162,14 @@ public class UserApp extends JPanel {
         cl.show(body, current); body.remove(pages.remove(old));
     }
     JPanel page(String title, JComponent center, JComponent... extra) {
-        JPanel p = new JPanel(new BorderLayout()); p.setBackground(Main.PAPER);
+        JPanel p = new Bg(new BorderLayout(), null);
         JLabel l = new JLabel(title); l.setFont(l.getFont().deriveFont(Font.BOLD, 20f)); l.setForeground(Main.LEAF);
         l.setBorder(BorderFactory.createEmptyBorder(14, 20, 8, 20));
-        p.add(l, BorderLayout.NORTH); p.add(center, BorderLayout.CENTER);
-        JPanel bot = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 10)); bot.setBackground(Main.PAPER);
+        p.add(l, BorderLayout.NORTH);
+        JPanel mid = new JPanel(new BorderLayout()); mid.setOpaque(false);
+        mid.setBorder(BorderFactory.createEmptyBorder(0, 20, 0, 20)); mid.add(center);
+        p.add(mid, BorderLayout.CENTER);
+        JPanel bot = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 10)); bot.setOpaque(false);
         JButton b = Main.btn("Back", Main.PURPLE); b.addActionListener(e -> back());
         bot.add(b); for (JComponent c : extra) bot.add(c);
         p.add(bot, BorderLayout.SOUTH);
@@ -67,7 +184,7 @@ public class UserApp extends JPanel {
     JPanel centered(int cols, JComponent... items) {
         JPanel g = new JPanel(new GridLayout(0, cols, 16, 16)); g.setOpaque(false);
         for (JComponent c : items) g.add(c);
-        JPanel p = new JPanel(new GridBagLayout()); p.setBackground(Main.PAPER); p.add(g);
+        JPanel p = new JPanel(new GridBagLayout()); p.setOpaque(false); p.add(g);
         return p;
     }
 
@@ -94,7 +211,11 @@ public class UserApp extends JPanel {
 
     // ---------- pages ----------
     JPanel home() {
-        JPanel p = centered(1, big("Crops", () -> open(cropsMenu())), big("Agro Helpline", () -> open(helpline())));
+        JPanel p = new Bg(new BorderLayout(), "bg_farm.png");   // tractor-in-the-field picture
+        JPanel left = new JPanel(new BorderLayout()); left.setOpaque(false);   // buttons on the left so the tractor stays visible
+        left.setBorder(BorderFactory.createEmptyBorder(0, 60, 0, 0));
+        left.add(centered(1, big("Crops", () -> open(cropsMenu())), big("Agro Helpline", () -> open(helpline()))), BorderLayout.WEST);
+        p.add(left, BorderLayout.WEST);
         return p;
     }
 
@@ -152,7 +273,7 @@ public class UserApp extends JPanel {
         JTable t = Main.table(m);
         t.setRowSorter(null);   // sorting off: otherwise the group header rows would get shuffled
         t.removeColumn(t.getColumn("crop_id")); t.removeColumn(t.getColumn("season_id"));
-        t.setRowHeight(38);
+        t.setRowHeight(64);
         t.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             public Component getTableCellRendererComponent(JTable tb, Object v, boolean s, boolean f, int r, int c) {
                 Component x = super.getTableCellRendererComponent(tb, v, heads.contains(r) ? false : s, f, r, c);
@@ -160,6 +281,7 @@ public class UserApp extends JPanel {
                 x.setFont(x.getFont().deriveFont(h ? Font.BOLD : Font.PLAIN));
                 if (h) { x.setBackground(new Color(0xe3f0d2)); x.setForeground(Main.LEAF); }
                 else if (!s) { x.setBackground(Color.WHITE); x.setForeground(Color.BLACK); }
+                tagIcon(x, !h, m.getValueAt(tb.convertRowIndexToModel(r), 0));   // crop picture by crop_id
                 return x;
             }
         });
@@ -185,7 +307,14 @@ public class UserApp extends JPanel {
                     str(r.get("crop_name")) + (tagSeason ? "  [" + str(r.get("season_name")) + "]" : "")});
         JTable t = Main.table(m);
         t.removeColumn(t.getColumn("crop_id")); t.removeColumn(t.getColumn("season_id"));
-        t.setRowHeight(38);
+        t.setRowHeight(64);
+        t.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            public Component getTableCellRendererComponent(JTable tb, Object v, boolean s, boolean f, int r, int c) {
+                Component x = super.getTableCellRendererComponent(tb, v, s, f, r, c);
+                tagIcon(x, true, m.getValueAt(tb.convertRowIndexToModel(r), 0));   // crop picture by crop_id
+                return x;
+            }
+        });
         t.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         t.addMouseListener(new MouseAdapter() {
             public void mouseClicked(MouseEvent e) {
@@ -240,8 +369,33 @@ public class UserApp extends JPanel {
         };
         java.util.function.Function<Double, String> unit = k -> (k == Math.floor(k) ? String.valueOf(k.longValue()) : String.valueOf(k)) + " ইউনিট";
 
+        // right side: crop picture (by crop_id) + disease pictures with the medicine
+        JPanel gallery = new JPanel(); gallery.setLayout(new BoxLayout(gallery, BoxLayout.Y_AXIS)); gallery.setOpaque(false);
+        JPanel gHolder = new JPanel(new BorderLayout()); gHolder.setOpaque(false); gHolder.add(gallery, BorderLayout.NORTH);
+        JScrollPane gsp = new JScrollPane(gHolder); gsp.setOpaque(false); gsp.getViewport().setOpaque(false);
+        gsp.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 0)); gsp.setPreferredSize(new Dimension(300, 0));
+        gsp.getVerticalScrollBar().setUnitIncrement(16);
+        Runnable showPics = () -> {
+            gallery.removeAll();
+            Map<String, Object> p = cur.get();
+            JPanel cp = picCard("ফসলের ছবি", "crop_" + cropId + ".jpeg", str(p.get("crop_name")), 260, 170);
+            if (cp != null) { cp.setAlignmentX(0f); gallery.add(cp); gallery.add(Box.createVerticalStrut(10)); }
+            List<String[]> ds = diseasePics(cropId, str(p.get("disease_name")));
+            for (int i = 0; i < ds.size() && i < 6; i++) {
+                JPanel dp = picCard(i == 0 ? "রোগের ছবি" : null, ds.get(i)[0], ds.get(i)[1], 260, 150);
+                if (dp != null) { dp.setAlignmentX(0f); gallery.add(dp); gallery.add(Box.createVerticalStrut(8)); }
+            }
+            if (!ds.isEmpty()) {
+                JLabel med = new JLabel("<html><div style='width:250px'><b>ঔষধ:</b> " + esc(str(p.get("medicine_name"))) + "</div></html>");
+                med.setOpaque(true); med.setBackground(Color.WHITE); med.setAlignmentX(0f);
+                med.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Main.LEAF2, 2), BorderFactory.createEmptyBorder(8, 8, 8, 8)));
+                gallery.add(med);
+            }
+            gallery.revalidate(); gallery.repaint();
+        };
+
         Runnable fill = () -> {
-            m.setRowCount(0); bold.clear(); result.setText("");
+            m.setRowCount(0); bold.clear(); result.setText(""); showPics.run();
             Map<String, Object> p = cur.get();
             row(m, "ফসলের নাম", str(p.get("crop_name")));
             row(m, "বিবরণ / সংরক্ষণ", str(p.get("description")));
@@ -285,11 +439,11 @@ public class UserApp extends JPanel {
         costBtn.addActionListener(e -> calcCost.run()); profitBtn.addActionListener(e -> calcProfit.run());
         fill.run();
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6)); top.setBackground(Main.PAPER);
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6)); top.setOpaque(false);
         top.add(new JLabel("ঋতু:")); top.add(season);
         top.add(new JLabel("   জমির পরিমাণ (ইউনিট):")); top.add(land); top.add(costBtn); top.add(profitBtn);
-        JPanel center = new JPanel(new BorderLayout());
-        center.add(top, BorderLayout.NORTH); center.add(new JScrollPane(t), BorderLayout.CENTER);
+        JPanel center = new JPanel(new BorderLayout()); center.setOpaque(false);
+        center.add(top, BorderLayout.NORTH); center.add(new JScrollPane(t), BorderLayout.CENTER); center.add(gsp, BorderLayout.EAST);
         center.add(new JScrollPane(result), BorderLayout.SOUTH);
         return page(cropName, center);
     }
@@ -298,8 +452,8 @@ public class UserApp extends JPanel {
     JPanel helpline() {
         JComboBox<String> area = new JComboBox<>(); area.addItem("সব এলাকা");
         for (Map<String, Object> o : query("SELECT DISTINCT area_name FROM agro_helpline ORDER BY area_name")) area.addItem(str(o.get("area_name")));
-        JPanel list = new JPanel(); list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS)); list.setBackground(Main.PAPER);
-        JPanel holder = new JPanel(new BorderLayout()); holder.setBackground(Main.PAPER); holder.add(list, BorderLayout.NORTH);
+        JPanel list = new JPanel(); list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS)); list.setOpaque(false);
+        JPanel holder = new JPanel(new BorderLayout()); holder.setOpaque(false); holder.add(list, BorderLayout.NORTH);
         Runnable load = () -> {
             list.removeAll();
             int idx = area.getSelectedIndex();
@@ -325,9 +479,10 @@ public class UserApp extends JPanel {
         };
         area.addActionListener(e -> load.run());
         load.run();
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6)); top.setBackground(Main.PAPER);
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6)); top.setOpaque(false);
         top.add(new JLabel("এলাকা নির্বাচন করুন:")); top.add(area);
-        JPanel center = new JPanel(new BorderLayout()); center.add(top, BorderLayout.NORTH); center.add(new JScrollPane(holder), BorderLayout.CENTER);
+        JScrollPane hs = new JScrollPane(holder); hs.setOpaque(false); hs.getViewport().setOpaque(false);
+        JPanel center = new JPanel(new BorderLayout()); center.setOpaque(false); center.add(top, BorderLayout.NORTH); center.add(hs, BorderLayout.CENTER);
         return page("কৃষি হেল্পলাইন — এলাকাভিত্তিক ডাক্তার", center);
     }
 }

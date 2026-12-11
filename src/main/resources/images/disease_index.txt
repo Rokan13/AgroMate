@@ -1,0 +1,36 @@
+dis_2.jpeg|Fruit & Shoot Borer (ডগা ও ফল ছিদ্রকারী পোকা)|fruit and shoot borer|fruit & shoot borer|shoot borer|shoot and fruit borer
+dis_22.jpeg|Shoot Borer (ডগা ছিদ্রকারী পোকা)|105:shoot borer
+dis_3.jpeg|Bacterial Wilt (ঢলে পড়া রোগ)|bacterial wilt
+dis_4.jpeg|Phomopsis Blight (ফমোপসিস ফল পচা রোগ)|phomopsis
+dis_5.jpeg|Little Leaf (ক্ষুদে পাতা রোগ)|little leaf
+dis_6.jpeg|Aphids (জাবপোকা)|aphid|জাবপোকা
+dis_7.jpeg|Red Spider Mite (লাল মাকড়)|red spider mite|mite
+dis_9.jpeg|Papaya Ring Spot Virus (রিং স্পট ভাইরাস)|ring spot
+dis_10.jpeg|Foot Rot (গোড়া পচা রোগ)|foot rot
+dis_11.jpeg|Anthracnose (অ্যানথ্রাকনোজ রোগ)|102:anthracnose|102:অ্যানথ্রাকনোজ
+dis_15.jpeg|Anthracnose / Die-back (অ্যানথ্রাকনোজ বা আগা মরা)|anthracnose|অ্যানথ্রাকনোজ|die-back|আগামরা
+dis_12.jpeg|Mealybug (মিলিবাগ পোকা)|mealybug|মিলিবাগ
+dis_14.jpeg|Leaf Curl Virus (পাতা কোঁকড়ানো ভাইরাস)|leaf curl virus|পাতা কোঁকড়ানো ভাইরাস|leaf curl|পাতা কোঁকড়ানো
+dis_16.jpeg|Damping Off (চারা ঢলে পড়া রোগ)|damping off
+dis_17.jpeg|Thrips (থ্রিপস পোকা)|thrips|থ্রিপস
+dis_19.jpeg|Cutworm (কাটুই পোকা)|cutworm|কাটুই
+dis_21.jpeg|Yellow Vein Mosaic Virus (হলুদ শিরা মোজাইক ভাইরাস)|yellow vein mosaic|হলুদ শিরা মোজাইক ভাইরাস
+dis_23.jpeg|Jassids (জ্যাসিড পোকা)|jassid|জ্যাসিড
+dis_25.jpeg|Fruit Fly (ফলের মাছি পোকা)|fruit fly|ফলের মাছি পোকা
+dis_26.jpeg|Powdery Mildew (পাউডারি মিলডিউ)|powdery mildew|পাউডারি মিলডিউ
+dis_27.jpeg|Downy Mildew (ডাউনি মিলডিউ)|downy mildew|ডাউনি মিলডিউ
+dis_28.jpeg|Mosaic Virus (মোজাইক ভাইরাস)|mosaic virus|মোজাইক ভাইরাস
+dis_31.jpeg|Red Pumpkin Beetle (লাল কুমড়া বিটল পোকা)|red pumpkin beetle|কুমড়া বিটল
+dis_34.jpeg|Pod Borer (ফল ছিদ্রকারী পোকা)|pod borer
+dis_35.jpeg|Yellow Mosaic Virus (হলুদ মোজাইক ভাইরাস)|yellow mosaic|হলুদ মোজাইক ভাইরাস
+dis_37.jpeg|Alternaria Blight (অল্টারনারিয়া ব্লাইট)|alternaria|অল্টারনারিয়া
+dis_38.jpeg|Flea Beetle (ফ্লি বিটল পোকা)|flea beetle|ফ্লি বিটল
+dis_41.jpeg|Fruit Rot (ফল পচা রোগ)|fruit rot
+dis_45.jpeg|Bacterial Leaf Blight (পাতা পোড়া রোগ)|bacterial leaf blight
+dis_46.jpeg|Sheath Blight (খোলপোড়া রোগ)|sheath blight|খোলপোড়া
+dis_47.jpeg|Brown Planthopper (বাদামি গাছফড়িং)|planthopper|গাছফড়িং|plant hopper
+dis_51.jpeg|Leaf Miner (পাতা সুড়ঙ্গকারী পোকা)|leaf miner
+dis_55.jpeg|Diamondback Moth (ডায়মন্ডব্যাক মথ পোকা)|diamondback|ডায়মন্ডব্যাক
+dis_59.jpeg|Late Blight (নাবি ধসা রোগ)|late blight|নাবি ধসা|নাবি ধ্বসা
+dis_62.jpeg|Black Rot (কালো পচা রোগ)|black rot
+dis_63.jpeg|Rice Blast (ধানের ব্লাস্ট রোগ)|rice blast|ব্লাস্ট

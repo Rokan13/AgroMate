@@ -85,15 +85,60 @@ public class Main {
     }
 
     // ---------- Start page: Admin / User ----------
+    // yellow / sun style button (light yellow -> amber gradient, dark brown text)
+    static JButton sunButton(String text) {
+        JButton b = new JButton(text) {
+            @Override protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Color top = getModel().isRollover() ? new Color(0xfffbe3) : new Color(0xfff6bf);
+                g.setPaint(new GradientPaint(0, 0, top, 0, getHeight(), new Color(0xffe27a)));
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.dispose();
+                super.paintComponent(g0);
+            }
+        };
+        b.setContentAreaFilled(false); b.setOpaque(false); b.setBorderPainted(false); b.setFocusPainted(false);
+        b.setForeground(new Color(0x4a2f00));
+        b.setFont(b.getFont().deriveFont(Font.BOLD, 14f));
+        b.setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
+        return b;
+    }
+
     static JPanel startPanel() {
         JPanel p = new JPanel(new BorderLayout());
         p.add(header("Agro Project  —  Smart Agriculture, Better Tomorrow"), BorderLayout.NORTH);
-        JButton a = btn("Admin", LEAF2), u = btn("User", BLUE);
+        JButton a = btn("Admin", LEAF2), u = sunButton("User");
         for (JButton b : new JButton[]{a, u}) { b.setFont(b.getFont().deriveFont(Font.BOLD, 20f)); b.setPreferredSize(new Dimension(320, 70)); b.setMaximumSize(new Dimension(320, 70)); }
         a.addActionListener(e -> cards.show(root, "adminlogin"));
         u.addActionListener(e -> cards.show(root, "userlogin"));
         JLabel q = new JLabel("Who are you?"); q.setFont(q.getFont().deriveFont(Font.BOLD, 18f));
-        p.add(center(formCard(q, a, u)));
+        // background: farmer + agro expert merged picture (src/main/resources/images/bg_start.jpg)
+        java.awt.image.BufferedImage pic = null;
+        try (java.io.InputStream in = Main.class.getResourceAsStream("/images/bg_start.jpg")) {
+            if (in != null) pic = javax.imageio.ImageIO.read(in);
+            else {   // backup: read straight from the project folder
+                java.io.File f = new java.io.File("src/main/resources/images/bg_start.jpg");
+                if (f.exists()) pic = javax.imageio.ImageIO.read(f);
+            }
+        } catch (Exception ignored) { }
+        if (pic == null) System.out.println("bg_start.jpg not found: put it in src/main/resources/images/");
+        final java.awt.image.BufferedImage bgPic = pic;
+        JPanel bg = new JPanel(new GridBagLayout()) {
+            @Override protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                int w = getWidth(), h = getHeight();
+                if (bgPic == null) { g.setColor(PAPER); g.fillRect(0, 0, w, h); }
+                else {
+                    double sc = Math.max((double) w / bgPic.getWidth(), (double) h / bgPic.getHeight());
+                    int sw = (int) Math.ceil(bgPic.getWidth() * sc), sh = (int) Math.ceil(bgPic.getHeight() * sc);
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                    g.drawImage(bgPic, (w - sw) / 2, (h - sh) / 2, sw, sh, null);
+                }
+                g.dispose();
+            }
+        };
+        bg.add(formCard(q, a, u));
+        p.add(bg, BorderLayout.CENTER);
         return p;
     }
 
